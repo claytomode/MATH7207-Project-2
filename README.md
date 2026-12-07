@@ -32,6 +32,20 @@ Every pixel becomes a node. Add a source (Keep) and a sink (Discard), then conne
 
 Cutting the network in two *is* choosing a cut-out, and the cut's cost is exactly how "bad" that cut-out is. The max-flow min-cut theorem says the cheapest cut has the same value as the maximum flow — so we run Dinic's algorithm, and the pixels still reachable from the source at the end are the mask. As a sanity check, the code recomputes the cut cost directly from the mask and errors if it doesn't match the flow.
 
+A tiny example (`hand_network` in the code):
+
+```
+        4         2
+   s ------> a ------> t
+   |         |         ^
+ 2 |       1 |         | 3
+   v         v         |
+   b <-------          |
+   |___________________|
+```
+
+Dinic sends 2 along s-a-t and 2 along s-b-t, then 1 more along s-a-b-t. That's a max flow of 5. At the end only `a` is still reachable from `s`, so the cut is `{s, a}` versus `{b, t}`. The edges crossing it are 2 + 2 + 1 = 5, the same as the flow.
+
 Photos are shrunk before solving (long side 80 px by default, 120 px on the brush page) to keep the graph small.
 
 ## What the examples show
