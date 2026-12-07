@@ -4,9 +4,7 @@
 #   julia --project=. web/server.jl
 #
 # Then open http://127.0.0.1:8080
-# Left-drag is a Keep mark, right-drag is a Discard mark. Those marks are the seeds.
-# The page posts them to cutout.
-# Sample photos live in web/public/photos and are public domain.
+# Sample photos live in web/public/photos
 
 using Base64
 using HTTP

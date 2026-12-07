@@ -75,7 +75,7 @@ end
 end
 
 @testset "CLRS network" begin
-    # CLRS, the running example in the max-flow chapter. Published value 23.
+    # CLRS - max flow example. Published value 23.
     # s=1, v1=2, v2=3, v3=4, v4=5, t=6.
     edges = (
         (1, 2, 16.0),

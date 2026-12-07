@@ -30,7 +30,7 @@ function _radius2(n::Int, y::Int, x::Int)
     return (y - c)^2 + (x - c)^2
 end
 
-"""Red disk on a green field. The truth is the disk."""
+"""Red disk on a green background."""
 function disk_scene(; n::Int = 41, radius::Int = 15)
     image = _canvas(n, GREEN)
     truth = falses(n, n)
@@ -63,8 +63,6 @@ end
 
 """
 Same red disk, with a left-to-right shade so pixels are not identical to the seed.
-
-The truth is still the disk. Label penalties are no longer zero.
 """
 function shaded_scene(; n::Int = 41, radius::Int = 15)
     image = zeros(Float64, n, n, 3)
@@ -88,9 +86,7 @@ function shaded_scene(; n::Int = 41, radius::Int = 15)
 end
 
 """
-One flat color. There is no cheap color edge, so the cut hugs the Keep paint.
-
-The truth is the 3×3 Keep seed, not a larger object.
+One flat color with a square Keep region.
 """
 function flat_scene(; n::Int = 41)
     image = _canvas(n, ORANGE)
