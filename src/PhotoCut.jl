@@ -41,9 +41,12 @@ module PhotoCut
 
 include("flow.jl")
 include("segment.jl")
+include("synthetic.jl")
 
 export Arc, FlowNetwork, FlowResult
 export add_arc!, maximum_flow, cut_capacity, hand_network
 export CutResult, MissingSeedsError, SeedConflictError, cutout
+export Scene
+export disk_scene, ring_scene, shaded_scene, flat_scene, half_scene, line_scene, faint_scene
 
 end
