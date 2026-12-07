@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo cut-out</title>
+<style>
+  :root {
+    --ink: #1c1917;
+    --muted: #57534e;
+    --paper: #f6f3ee;
+    --card: #fffdf9;
+    --line: #e7e0d6;
+    --keep: #0e9aa7;
+    --discard: #c43686;
+    --cut: #9a3412;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.45 "Segoe UI", sans-serif;
+  }
+  header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+  header { padding: 28px 0 8px; }
+  h1 { font-family: Georgia, serif; font-weight: normal; font-size: 32px; margin: 0 0 8px; }
+  header p { margin: 0; color: var(--muted); max-width: 68ch; }
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 18px 0 10px;
+  }
+  button, .file {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button.primary { background: var(--cut); color: white; border-color: transparent; }
+  button:disabled { opacity: 0.55; cursor: wait; }
+  .file input { display: none; }
+  label.slider { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  input[type="range"] { accent-color: var(--cut); }
+  .stock {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 0 0 14px;
+  }
+  .stock span { color: var(--muted); font-size: 14px; margin-right: 4px; }
+  .thumb, .upload {
+    width: 72px; height: 72px; padding: 0; overflow: hidden;
+    display: grid; place-items: center;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .thumb.active { outline: 2px solid var(--cut); outline-offset: 2px; }
+  .upload { font-size: 13px; line-height: 1.2; text-align: center; color: var(--muted); }
+  .shapes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .shapes span, .shapes button { font-size: 14px; }
+  .shapes button { padding: 4px 10px; }
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 720px) { .stage { grid-template-columns: 1fr; } }
+  figure {
+    margin: 0;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  figcaption { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+  .frame { position: relative; }
+  canvas {
+    width: 100%;
+    max-height: 480px;
+    object-fit: contain;
+    background:
+      linear-gradient(45deg, #d6d3d1 25%, transparent 25%),
+      linear-gradient(-45deg, #d6d3d1 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d6d3d1 75%),
+      linear-gradient(-45deg, transparent 75%, #d6d3d1 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    image-rendering: auto;
+    display: block;
+    touch-action: none;
+  }
+  #photo { cursor: none; }
+  #ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+    display: none;
+    transform: translate(-50%, -50%);
+  }
+  #ring.keep { border-color: var(--keep); }
+  #ring.discard { border-color: var(--discard); }
+  .stats { min-height: 3.2em; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  .error { color: var(--cut); }
+  .hint { color: var(--muted); font-size: 14px; margin: 14px 0 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Photo cut-out</h1>
+  <p>One brush. A left-drag is a Keep mark and a right-drag is a Discard mark. Those marks are the seeds of the minimum cut, and the number under the result is the maximum flow.</p>
+</header>
+<main>
+  <div class="stock" id="stock">
+    <span>Photos</span>
+    <button type="button" class="thumb" data-src="/photos/sunflower.jpg" data-label="Sunflower" aria-label="Sunflower"><img src="/photos/sunflower.jpg" alt=""></button>
+    <button type="button" class="thumb" data-src="/photos/flower.jpg" data-label="Flower" aria-label="Flower"><img src="/photos/flower.jpg" alt=""></button>
+    <button type="button" class="thumb" data-src="/photos/bird.jpg" data-label="Bird" aria-label="Bird"><img src="/photos/bird.jpg" alt=""></button>
+    <button type="button" class="thumb" data-src="/photos/dog.jpg" data-label="Dog" aria-label="Dog"><img src="/photos/dog.jpg" alt=""></button>
+    <label class="file upload">Upload<input id="file" type="file" accept="image/*"></label>
+  </div>
+  <div class="bar">
+    <label class="slider">Brush <input id="brush" type="range" min="1" max="32" value="8"><span id="brush-value">8</span></label>
+    <button type="button" id="clear">Clear marks</button>
+    <label class="slider">λ <input id="lambda" type="range" min="0" max="5" step="0.1" value="1"><span id="lambda-value">1.0</span></label>
+    <label class="slider">Feather <input id="feather" type="range" min="0" max="24" value="8"><span id="feather-value">8</span></label>
+    <button type="button" class="primary" id="go">Cut out</button>
+  </div>
+  <p class="stats" id="stats">Loading a photo…</p>
+  <div class="stage">
+    <figure>
+      <figcaption>Left drag paints a Keep mark (cyan). Right drag paints a Discard mark (magenta). Alt-drag erases.</figcaption>
+      <div class="frame" id="frame">
+        <canvas id="photo" width="280" height="280" role="img" aria-label="Photo"></canvas>
+        <div id="ring"></div>
+      </div>
+    </figure>
+    <figure>
+      <figcaption>Cut-out. Feather softens the outline after the cut.</figcaption>
+      <canvas id="result" width="280" height="280"></canvas>
+    </figure>
+  </div>
+  <div class="shapes">
+    <span>Shapes</span>
+    <button type="button" data-scene="disk">Disk</button>
+    <button type="button" data-scene="ring">Ring</button>
+    <button type="button" data-scene="shaded">Shaded</button>
+    <button type="button" data-scene="flat">Flat</button>
+    <button type="button" data-scene="faint">Faint</button>
+  </div>
+  <p class="hint">[ and ] change the brush. Feather only softens the drawn edge, so the flow number stays the hard minimum cut. The page talks only to the Julia process on this computer. Sample photos are public domain, by Jon Sullivan, Leon Brooks, and Leonid Kazansky.</p>
+</main>
+<script>
+const MAX_SIDE = 280;
+const photo = document.getElementById("photo");
+const result = document.getElementById("result");
+const frame = document.getElementById("frame");
+const ring = document.getElementById("ring");
+const photoCtx = photo.getContext("2d");
+const resultCtx = result.getContext("2d");
+const stats = document.getElementById("stats");
+const go = document.getElementById("go");
+
+const state = {
+  w: 0,
+  h: 0,
+  rgb: null,
+  marks: null,
+  brush: 8,
+  lambda: 1,
+  feather: 8,
+  hard: null,
+  paintOrder: 0,
+  painting: false,
+  kind: 1,
+  last: null,
+};
+
+function index(y, x) { return y * state.w + x; }
+
+function resize(w, h) {
+  state.w = w;
+  state.h = h;
+  state.rgb = new Uint8Array(w * h * 3);
+  state.marks = new Uint8Array(w * h);
+  state.order = new Uint32Array(w * h);
+  state.paintOrder = 0;
+  state.hard = null;
+  state.last = null;
+  for (const canvas of [photo, result]) {
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.aspectRatio = w + " / " + h;
+  }
+}
+
+function decode(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function encode(bytes) {
+  let bin = "";
+  const chunk = 4096;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function setBrush(size) {
+  state.brush = Math.max(1, Math.min(32, size));
+  document.getElementById("brush").value = String(state.brush);
+  document.getElementById("brush-value").textContent = String(state.brush);
+}
+
+function markPhoto(src) {
+  for (const button of document.querySelectorAll(".thumb")) {
+    button.classList.toggle("active", button.dataset.src === src);
+  }
+}
+
+function stamp(y, x, kind, radius) {
+  const r = radius == null ? state.brush : radius;
+  const order = kind === 0 ? 0 : ++state.paintOrder;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dy * dy + dx * dx > r * r) continue;
+      const yy = y + dy;
+      const xx = x + dx;
+      if (yy < 0 || xx < 0 || yy >= state.h || xx >= state.w) continue;
+      const i = index(yy, xx);
+      state.marks[i] = kind;
+      state.order[i] = order;
+    }
+  }
+}
+
+function paintLine(y0, x0, y1, x1, kind) {
+  const steps = Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0), 1);
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    stamp(Math.round(y0 + (y1 - y0) * t), Math.round(x0 + (x1 - x0) * t), kind);
+  }
+}
+
+function cellOf(event) {
+  const rect = photo.getBoundingClientRect();
+  const x = Math.min(state.w - 1, Math.max(0, Math.floor((event.clientX - rect.left) / rect.width * state.w)));
+  const y = Math.min(state.h - 1, Math.max(0, Math.floor((event.clientY - rect.top) / rect.height * state.h)));
+  return [y, x];
+}
+
+function placeRing(event) {
+  if (!state.w) return;
+  const photoRect = photo.getBoundingClientRect();
+  const frameRect = frame.getBoundingClientRect();
+  const diameter = (2 * state.brush + 1) * (photoRect.width / state.w);
+  ring.style.width = diameter + "px";
+  ring.style.height = diameter + "px";
+  ring.style.left = (event.clientX - frameRect.left) + "px";
+  ring.style.top = (event.clientY - frameRect.top) + "px";
+  ring.style.display = "block";
+  const erase = event.altKey || (event.buttons & 4) !== 0;
+  const discard = !erase && ((event.buttons & 2) !== 0 || event.button === 2);
+  ring.classList.toggle("keep", !erase && !discard);
+  ring.classList.toggle("discard", discard);
+}
+
+function drawPatch(y0, x0, y1, x1) {
+  const pad = state.brush;
+  const top = Math.max(0, Math.min(y0, y1) - pad);
+  const left = Math.max(0, Math.min(x0, x1) - pad);
+  const bottom = Math.min(state.h - 1, Math.max(y0, y1) + pad);
+  const right = Math.min(state.w - 1, Math.max(x0, x1) + pad);
+  const w = right - left + 1;
+  const h = bottom - top + 1;
+  const img = photoCtx.createImageData(w, h);
+  const d = img.data;
+  let p = 0;
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const i = index(y, x);
+      const s = state.marks[i];
+      let r = state.rgb[3 * i];
+      let g = state.rgb[3 * i + 1];
+      let b = state.rgb[3 * i + 2];
+      if (s === 1) {
+        r = r * 0.35 + 14 * 0.65; g = g * 0.35 + 196 * 0.65; b = b * 0.35 + 204 * 0.65;
+      } else if (s === 2) {
+        r = r * 0.35 + 214 * 0.65; g = g * 0.35 + 40 * 0.65; b = b * 0.35 + 160 * 0.65;
+      }
+      d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+      p += 4;
+    }
+  }
+  photoCtx.putImageData(img, left, top);
+}
+
+function drawPhoto() {
+  if (!state.w) return;
+  drawPatch(0, 0, state.h - 1, state.w - 1);
+}
+
+function upscaleMask(mask, mw, mh) {
+  const w = state.w;
+  const h = state.h;
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const fy = (y + 0.5) * mh / h - 0.5;
+    const y0 = Math.floor(fy);
+    const ty = fy - y0;
+    const yA = Math.max(0, Math.min(mh - 1, y0));
+    const yB = Math.max(0, Math.min(mh - 1, y0 + 1));
+    for (let x = 0; x < w; x++) {
+      const fx = (x + 0.5) * mw / w - 0.5;
+      const x0 = Math.floor(fx);
+      const tx = fx - x0;
+      const xA = Math.max(0, Math.min(mw - 1, x0));
+      const xB = Math.max(0, Math.min(mw - 1, x0 + 1));
+      const p00 = mask[yA * mw + xA];
+      const p10 = mask[yA * mw + xB];
+      const p01 = mask[yB * mw + xA];
+      const p11 = mask[yB * mw + xB];
+      out[y * w + x] = (p00 + (p10 - p00) * tx) * (1 - ty) + (p01 + (p11 - p01) * tx) * ty;
+    }
+  }
+  return out;
+}
+
+function featherAlpha(src, feather) {
+  const w = state.w;
+  const h = state.h;
+  if (feather <= 0) return src;
+  const sigma = Math.max(0.6, feather * 0.45);
+  const radius = Math.min(36, Math.ceil(sigma * 2.5));
+  const kernel = new Float32Array(radius * 2 + 1);
+  let weight = 0;
+  for (let i = -radius; i <= radius; i++) {
+    const v = Math.exp(-0.5 * (i / sigma) * (i / sigma));
+    kernel[i + radius] = v;
+    weight += v;
+  }
+  for (let i = 0; i < kernel.length; i++) kernel[i] /= weight;
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      const row = y * w;
+      for (let k = -radius; k <= radius; k++) {
+        const xx = Math.max(0, Math.min(w - 1, x + k));
+        acc += src[row + xx] * kernel[k + radius];
+      }
+      tmp[row + x] = acc;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const yy = Math.max(0, Math.min(h - 1, y + k));
+        acc += tmp[yy * w + x] * kernel[k + radius];
+      }
+      out[y * w + x] = acc;
+    }
+  }
+  return out;
+}
+
+function paintCut() {
+  if (!state.hard) return;
+  const alpha = featherAlpha(state.hard, state.feather);
+  const img = resultCtx.createImageData(state.w, state.h);
+  const d = img.data;
+  for (let y = 0; y < state.h; y++) {
+    for (let x = 0; x < state.w; x++) {
+      const i = index(y, x);
+      const a = Math.max(0, Math.min(1, alpha[i]));
+      const v = ((Math.floor(y / 8) + Math.floor(x / 8)) % 2 === 0) ? 255 : 214;
+      const o = 4 * i;
+      d[o] = state.rgb[3 * i] * a + v * (1 - a);
+      d[o + 1] = state.rgb[3 * i + 1] * a + v * (1 - a);
+      d[o + 2] = state.rgb[3 * i + 2] * a + v * (1 - a);
+      d[o + 3] = 255;
+    }
+  }
+  resultCtx.putImageData(img, 0, 0);
+}
+
+function drawResult(mask, mw, mh) {
+  state.hard = upscaleMask(mask, mw, mh);
+  paintCut();
+}
+
+function clearResult() {
+  state.hard = null;
+  resultCtx.clearRect(0, 0, result.width, result.height);
+}
+
+function points(kind) {
+  const out = [];
+  for (let y = 0; y < state.h; y++) {
+    for (let x = 0; x < state.w; x++) {
+      if (state.marks[index(y, x)] === kind) {
+        out.push([y + 1, x + 1, state.order[index(y, x)]]);
+      }
+    }
+  }
+  return out;
+}
+
+function fmt(x) {
+  if (!Number.isFinite(x) || Math.abs(x) < 1e-8) return "0";
+  const ax = Math.abs(x);
+  if (ax < 1e-3 || ax >= 1e4) return x.toExponential(3);
+  return String(Math.round(x * 1e4) / 1e4);
+}
+
+function adoptImage(img, label, src) {
+  const long = Math.max(img.naturalWidth, img.naturalHeight);
+  const scale = Math.min(1, MAX_SIDE / long);
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const scratch = document.createElement("canvas");
+  scratch.width = w;
+  scratch.height = h;
+  const ctx = scratch.getContext("2d");
+  ctx.drawImage(img, 0, 0, w, h);
+  const pixels = ctx.getImageData(0, 0, w, h).data;
+  resize(w, h);
+  for (let i = 0; i < w * h; i++) {
+    state.rgb[3 * i] = pixels[4 * i];
+    state.rgb[3 * i + 1] = pixels[4 * i + 1];
+    state.rgb[3 * i + 2] = pixels[4 * i + 2];
+  }
+  state.lambda = 1;
+  document.getElementById("lambda").value = "1";
+  document.getElementById("lambda-value").textContent = "1.0";
+  markPhoto(src || "");
+  ring.style.display = "none";
+  drawPhoto();
+  clearResult();
+  stats.className = "stats";
+  stats.textContent = label + " is ready. Left-drag a Keep mark on the subject, right-drag a Discard mark on the background, then cut.";
+}
+
+function loadUrl(src, label) {
+  stats.className = "stats";
+  stats.textContent = "Loading " + label + "…";
+  const img = new Image();
+  img.onload = () => adoptImage(img, label, src);
+  img.onerror = () => {
+    stats.className = "stats error";
+    stats.textContent = "Could not load " + label + ".";
+  };
+  img.src = src;
+}
+
+function loadFile(file) {
+  const img = new Image();
+  img.onload = () => {
+    adoptImage(img, file.name.replace(/\.[^.]+$/, ""), "");
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => {
+    stats.className = "stats error";
+    stats.textContent = "That file is not a picture the page can read.";
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+async function loadScene(name) {
+  stats.className = "stats";
+  stats.textContent = "Loading…";
+  markPhoto("");
+  const response = await fetch("/api/scene/" + name);
+  const data = await response.json();
+  if (!response.ok) {
+    stats.className = "stats error";
+    stats.textContent = data.error || "Could not load the scene.";
+    return;
+  }
+  resize(data.width, data.height);
+  state.rgb.set(decode(data.rgb));
+  const mark = Math.max(3, Math.round(Math.min(data.width, data.height) / 36));
+  for (const [y, x] of data.keep) stamp(y - 1, x - 1, 1, mark);
+  for (const [y, x] of data.discard) stamp(y - 1, x - 1, 2, mark);
+  state.lambda = data.lambda;
+  document.getElementById("lambda").value = String(data.lambda);
+  document.getElementById("lambda-value").textContent = Number(data.lambda).toFixed(1);
+  ring.style.display = "none";
+  drawPhoto();
+  clearResult();
+  stats.className = "stats";
+  stats.textContent = data.name + " is ready. Cut out when the marks look right.";
+}
+
+function kindOf(event) {
+  if (event.altKey || event.button === 1) return 0;
+  if (event.button === 2) return 2;
+  if (event.button === 0) return 1;
+  return null;
+}
+
+async function cut() {
+  const keep = points(1);
+  const discard = points(2);
+  if (keep.length === 0 || discard.length === 0) {
+    stats.className = "stats error";
+    stats.textContent = "Left-drag a Keep mark, and right-drag a Discard mark.";
+    return;
+  }
+  go.disabled = true;
+  stats.className = "stats";
+  stats.textContent = "Running Dinic…";
+  try {
+    const response = await fetch("/api/cut", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        width: state.w,
+        height: state.h,
+        rgb: encode(state.rgb),
+        keep: keep,
+        discard: discard,
+        lambda: state.lambda,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      stats.className = "stats error";
+      stats.textContent = data.error || "The cut failed.";
+      return;
+    }
+    drawResult(decode(data.mask), data.width, data.height);
+    stats.className = "stats";
+    let why = "";
+    if (data.edges > 0 && Math.abs(data.boundary) < 1e-4) {
+      why = " The outline sits on a color edge, so those links cost almost nothing.";
+    }
+    if (data.width !== state.w || data.height !== state.h) {
+      why += " Solved on a " + data.width + "×" + data.height + " grid.";
+    }
+    stats.textContent =
+      "Flow " + fmt(data.flow) + " = labels " + fmt(data.unary) +
+      " + boundary " + fmt(data.boundary) + ". " +
+      data.edges + " links on the outline, " + data.phases + " phases, " +
+      data.kept + " pixels kept." + why;
+  } catch (err) {
+    stats.className = "stats error";
+    stats.textContent = "The page could not reach the Julia server.";
+  } finally {
+    go.disabled = false;
+  }
+}
+
+photo.addEventListener("pointerdown", (event) => {
+  if (!state.rgb) return;
+  const kind = kindOf(event);
+  if (kind === null) return;
+  event.preventDefault();
+  state.painting = true;
+  state.kind = kind;
+  try { photo.setPointerCapture(event.pointerId); } catch (err) {}
+  state.last = cellOf(event);
+  paintLine(state.last[0], state.last[1], state.last[0], state.last[1], kind);
+  drawPatch(state.last[0], state.last[1], state.last[0], state.last[1]);
+  placeRing(event);
+});
+photo.addEventListener("pointermove", (event) => {
+  placeRing(event);
+  if (!state.painting) return;
+  const cell = cellOf(event);
+  paintLine(state.last[0], state.last[1], cell[0], cell[1], state.kind);
+  drawPatch(state.last[0], state.last[1], cell[0], cell[1]);
+  state.last = cell;
+});
+function stopPaint() { state.painting = false; }
+photo.addEventListener("pointerup", stopPaint);
+photo.addEventListener("pointercancel", stopPaint);
+photo.addEventListener("pointerleave", () => { ring.style.display = "none"; });
+photo.addEventListener("contextmenu", (event) => event.preventDefault());
+
+document.getElementById("brush").addEventListener("input", (event) => setBrush(Number(event.target.value)));
+document.getElementById("lambda").addEventListener("input", (event) => {
+  state.lambda = Number(event.target.value);
+  document.getElementById("lambda-value").textContent = state.lambda.toFixed(1);
+});
+document.getElementById("feather").addEventListener("input", (event) => {
+  state.feather = Number(event.target.value);
+  document.getElementById("feather-value").textContent = String(state.feather);
+  paintCut();
+});
+document.getElementById("clear").addEventListener("click", () => {
+  if (state.marks) state.marks.fill(0);
+  if (state.order) state.order.fill(0);
+  drawPhoto();
+  clearResult();
+  stats.className = "stats";
+  stats.textContent = "Left-drag a Keep mark on the subject, right-drag a Discard mark on the background, then cut.";
+});
+document.getElementById("file").addEventListener("change", (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (file) loadFile(file);
+  event.target.value = "";
+});
+for (const button of document.querySelectorAll(".thumb")) {
+  button.addEventListener("click", () => loadUrl(button.dataset.src, button.dataset.label));
+}
+for (const button of document.querySelectorAll("[data-scene]")) {
+  button.addEventListener("click", () => loadScene(button.dataset.scene));
+}
+go.addEventListener("click", cut);
+document.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLInputElement) return;
+  if (event.key === "[") setBrush(state.brush - 1);
+  else if (event.key === "]") setBrush(state.brush + 1);
+});
+
+loadUrl("/photos/sunflower.jpg", "Sunflower");
+</script>
+</body>
+</html>
