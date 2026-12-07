@@ -74,11 +74,10 @@
     padding: 12px;
   }
   figcaption { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
-  .frame { position: relative; }
+  .frame { position: relative; display: flex; justify-content: center; }
   canvas {
-    width: 100%;
+    max-width: 100%;
     max-height: 480px;
-    object-fit: contain;
     background:
       linear-gradient(45deg, #d6d3d1 25%, transparent 25%),
       linear-gradient(-45deg, #d6d3d1 25%, transparent 25%),
@@ -194,6 +193,18 @@ function resize(w, h) {
     canvas.height = h;
     canvas.style.aspectRatio = w + " / " + h;
   }
+  fitCanvases();
+}
+
+function fitCanvases() {
+  const maxH = 480;
+  for (const canvas of [photo, result]) {
+    const parent = canvas.parentElement;
+    if (!parent || !parent.clientWidth || !canvas.width || !canvas.height) continue;
+    const scale = Math.min(parent.clientWidth / canvas.width, maxH / canvas.height);
+    canvas.style.width = (canvas.width * scale) + "px";
+    canvas.style.height = (canvas.height * scale) + "px";
+  }
 }
 
 function decode(b64) {
@@ -261,7 +272,7 @@ function placeRing(event) {
   const frameRect = frame.getBoundingClientRect();
   const diameter = (2 * state.brush + 1) * (photoRect.width / state.w);
   ring.style.width = diameter + "px";
-  ring.style.height = diameter + "px";
+  ring.style.height = ((2 * state.brush + 1) * (photoRect.height / state.h)) + "px";
   ring.style.left = (event.clientX - frameRect.left) + "px";
   ring.style.top = (event.clientY - frameRect.top) + "px";
   ring.style.display = "block";
@@ -622,6 +633,7 @@ document.addEventListener("keydown", (event) => {
   else if (event.key === "]") setBrush(state.brush + 1);
 });
 
+window.addEventListener("resize", fitCanvases);
 loadUrl("/photos/sunflower.jpg", "Sunflower");
 </script>
 </body>
