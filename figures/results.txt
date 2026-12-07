@@ -1,0 +1,88 @@
+Hand network
+------------
+s→a 4, s→b 2, a→t 2, b→t 3, a→b 1.
+Flow 5.0 in 2 phases. Cut capacity 5.0.
+Source side: s a
+The links that leave {s, a} are s→b (2), a→t (2), and a→b (1).
+
+Red disk
+--------
+Working image 41×41. Kept 709 of 1681 pixels. Dinic phases 1.
+Flow 0.000223628 = label penalties 0 + boundary 0.000223628 across 124 links.
+Mean capacity on the outline 1.803e-06. A link inside a flat region has capacity 1.
+beta 20.04, lambda 1.
+Pixels that disagree with the known object: 0.
+Time 0.001 s.
+
+Red ring
+--------
+Working image 41×41. Kept 604 of 1681 pixels. Dinic phases 1.
+Flow 0.0374716 = label penalties 0 + boundary 0.0374716 across 192 links.
+Mean capacity on the outline 0.0001952. A link inside a flat region has capacity 1.
+beta 12.94, lambda 1.
+Pixels that disagree with the known object: 0.
+Time 0.001 s.
+
+Ring, hole seed on and off (beta = 10)
+----------------------------------------
+Outside seed only: kept 797 pixels, hole pixel is Keep.
+Outside seed and hole seed: kept 604 pixels, hole pixel is Discard.
+beta = 10 makes the color edge cheap but not free, so filling the hole
+costs less than cutting the inner edge. The hole seed is what removes it.
+
+Shaded disk
+-----------
+Working image 41×41. Kept 709 of 1681 pixels. Dinic phases 2.
+Flow 18.7777 = label penalties 18.7734 + boundary 0.00424573 across 124 links.
+Mean capacity on the outline 3.424e-05. A link inside a flat region has capacity 1.
+beta 23.07, lambda 1.
+Pixels that disagree with the known object: 0.
+Time 0.001 s.
+
+Flat color
+----------
+Working image 41×41. Kept 9 of 1681 pixels. Dinic phases 1.
+Flow 12 = label penalties 0 + boundary 12 across 12 links.
+Mean capacity on the outline 1. A link inside a flat region has capacity 1.
+beta 0, lambda 1.
+Pixels that disagree with the known object: 0.
+Time 0.001 s.
+
+Faint disk
+----------
+Working image 41×41. Kept 9 of 1681 pixels. Dinic phases 3.
+Flow 8.84251 = label penalties 0 + boundary 8.84251 across 12 links.
+Mean capacity on the outline 0.7369. A link inside a flat region has capacity 1.
+beta 22.68, lambda 0.
+Time 0.002 s.
+
+The hidden disk has 709 pixels. The mask keeps 9, and 9 of those sit on the disk.
+The gap between the disk and the background is smaller than the noise,
+so a link on the disk edge is not cheaper than a link in the noise.
+lambda = 0 leaves only that boundary term, and the cut stays on the Keep seed.
+
+Thin line, full resolution
+--------------------------
+Working image 40×40. Kept 40 of 1600 pixels. Dinic phases 20.
+Flow 2.71861e-07 = label penalties 0 + boundary 2.71861e-07 across 80 links.
+Mean capacity on the outline 3.398e-09. A link inside a flat region has capacity 1.
+beta 29.55, lambda 0.
+Pixels that disagree with the known object: 0.
+Time 0.003 s.
+
+Thin line, shrunk
+-----------------
+40×40 shrunk to 10×10. Kept 10 pixels. Time 0.000 s.
+Red-channel gap before shrinking 0.700. After shrinking 0.175.
+One kept row on the coarse grid stands for several rows of the photo,
+and the hair's color has been averaged with the background.
+
+Half-red image, shrunk
+----------------------
+16×16 shrunk to 8×8. Kept 32 pixels. Time 0.000 s.
+The left half stays Keep and the right half stays Discard.
+
+No Discard seed
+-----------------
+MissingSeedsError: need at least one Keep seed and one Discard seed (Keep cells = 9, Discard cells = 0)
+
