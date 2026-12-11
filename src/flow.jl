@@ -193,8 +193,7 @@ Nodes are `s = 1`, `a = 2`, `b = 3`, `t = 4`.
    |         |         ^
  2 |       1 |         | 3
    v         v         |
-   b <-------          |
-   |___________________|
+   b ------------------+
 ```
 
 The maximum flow is 5. Phase 1 sends 2 on `s-a-t` and 2 on `s-b-t`.

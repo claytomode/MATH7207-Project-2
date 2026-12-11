@@ -1,6 +1,6 @@
 # Photo cut-out by minimum cut
 
-MATH 7207 mini-project. You paint a few strokes on a photo — "keep this" and "throw this away" — and the program cuts the object out. Under the hood, the cut-out is a minimum cut in a network, found with Dinic's max-flow algorithm. Everything is written in Julia.
+MATH 7207 mini-project. You paint a few seeds on a photo — "keep this" and "throw this away" — and the program cuts the object out. Under the hood, the cut-out is a minimum cut in a network, found with Dinic's max-flow algorithm. Everything is written in Julia.
 
 ## Try it
 
@@ -40,8 +40,7 @@ A tiny example (`hand_network` in the code):
    |         |         ^
  2 |       1 |         | 3
    v         v         |
-   b <-------          |
-   |___________________|
+   b ------------------+
 ```
 
 Dinic sends 2 along s-a-t and 2 along s-b-t, then 1 more along s-a-b-t. That's a max flow of 5. At the end only `a` is still reachable from `s`, so the cut is `{s, a}` versus `{b, t}`. The edges crossing it are 2 + 2 + 1 = 5, the same as the flow.
@@ -55,7 +54,7 @@ Photos are shrunk before solving (long side 80 px by default, 120 px on the brus
 | [Red disk](figures/disk.png) | Perfect mask. The flow is nearly 0 because the outline sits right on the color edge. |
 | [Red ring](figures/ring.png) | Perfect, once the hole is painted Discard. [Unpainted, the hole gets filled in](figures/ring_hole.png) — cutting the inner edge costs more than keeping it. |
 | [Shaded disk](figures/shaded.png) | Still perfect. Almost all the cost now comes from pixels not matching the seed color exactly, not from the outline. |
-| [Flat color](figures/flat.png) | No edge to follow, so the cut just hugs the Keep brush stroke. |
+| [Flat color](figures/flat.png) | No edge to follow, so the cut just hugs the Keep seed. |
 | [Faint disk](figures/faint.png) | The disk's edge is weaker than the noise, so the cut misses it and keeps only the paint. A real limitation. |
 | [Thin line](figures/line.png) | Works at full size, but [shrinking blurs the line into the background](figures/line_shrunk.png). Fine detail like hair doesn't survive downsizing. |
 
